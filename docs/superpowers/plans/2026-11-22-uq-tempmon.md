@@ -621,7 +621,7 @@ func TestReaderDiscoversSensorsAndOptionalValues(t *testing.T) {
 	}
 	if first.Max == nil || *first.Max != 80 || first.Crit == nil || *first.Crit != 95 { t.Fatalf("thresholds = %+v", first) }
 	second := snapshot.Readings[1]
-	if second.Label != "temp2" || second.Adapter != filepath.Join(root, "hwmon0") || second.Max != nil || second.Crit != nil {
+	if second.Label != "temp2" || second.Adapter != "k10temp" || second.Max != nil || second.Crit != nil {
 		t.Fatalf("fallback reading = %+v", second)
 	}
 }
