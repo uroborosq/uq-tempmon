@@ -28,10 +28,10 @@ func TestVisibleRowsFilterAndSort(t *testing.T) {
 	if got := rowIDs(VisibleRows(rows, "K10TEMP", SortTemperature)); !reflect.DeepEqual(got, []string{"hot", "warm"}) {
 		t.Fatalf("filtered IDs = %v", got)
 	}
-	if got := rowIDs(VisibleRows(rows, "", SortTemperature)); !reflect.DeepEqual(got, []string{"hot", "warm", "cool", "bad"}) {
-		t.Fatalf("temperature order = %v", got)
+	if got := rowIDs(VisibleRows(rows, "", SortTemperature)); !reflect.DeepEqual(got, []string{"bad", "hot", "warm", "cool"}) {
+		t.Fatalf("grouped temperature order = %v", got)
 	}
-	if got := rowIDs(VisibleRows(rows, "", SortSeverity)); !reflect.DeepEqual(got, []string{"hot", "bad", "warm", "cool"}) {
+	if got := rowIDs(VisibleRows(rows, "", SortSeverity)); !reflect.DeepEqual(got, []string{"bad", "hot", "warm", "cool"}) {
 		t.Fatalf("severity order = %v", got)
 	}
 	if got := rowIDs(VisibleRows(rows, "", SortAdapter)); !reflect.DeepEqual(got, []string{"bad", "warm", "hot", "cool"}) {

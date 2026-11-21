@@ -46,9 +46,16 @@ func TestSelectionFilterAndSortKeys(t *testing.T) {
 	at := time.Now()
 	model := NewModel(stubReader{}, 85)
 	model = updateModel(t, model, pollResultMsg{snapshot: testSnapshot(at, 95)})
+	if model.sortMode != monitor.SortAdapter {
+		t.Fatalf("default sort mode = %v, want adapter", model.sortMode)
+	}
+	model = updateModel(t, model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	if model.sortMode != monitor.SortTemperature {
+		t.Fatalf("first manual sort mode = %v", model.sortMode)
+	}
 	model = updateModel(t, model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
 	if model.sortMode != monitor.SortSeverity {
-		t.Fatalf("sort mode = %v", model.sortMode)
+		t.Fatalf("second manual sort mode = %v", model.sortMode)
 	}
 	model.selected = "disk"
 	model = updateModel(t, model, pollResultMsg{snapshot: testSnapshot(at.Add(time.Second), 50)})

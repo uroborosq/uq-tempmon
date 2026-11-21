@@ -49,7 +49,7 @@ func NewModel(reader SensorReader, fallback float64) Model {
 	search := textinput.New()
 	search.Prompt = "/"
 	search.Placeholder = "adapter or sensor"
-	return Model{reader: reader, fallback: fallback, history: monitor.NewHistory(), search: search}
+	return Model{reader: reader, fallback: fallback, history: monitor.NewHistory(), search: search, sortMode: monitor.SortAdapter}
 }
 
 func (m Model) Init() tea.Cmd { return pollCmd(m.reader) }
@@ -73,21 +73,22 @@ func (m *Model) refresh() {
 	}
 	if selectedIndex < 0 && len(m.visible) > 0 {
 		m.selected = m.visible[0].ID
-		selectedIndex = 0
 	}
 	if len(m.visible) == 0 {
 		m.selected = ""
 	}
-	if selectedIndex >= 0 {
-		if selectedIndex < m.offset {
-			m.offset = selectedIndex
+	if m.selected != "" {
+		line := selectedPanelGridLine(m.visible, m.width, m.selected)
+		if line < m.offset {
+			m.offset = line
 		}
-		if selectedIndex >= m.offset+m.tableHeight() {
-			m.offset = selectedIndex - m.tableHeight() + 1
+		if line >= m.offset+m.tableHeight() {
+			m.offset = line - m.tableHeight() + 1
 		}
 	}
-	if m.offset >= len(m.visible) {
-		m.offset = len(m.visible) - 1
+	maxOffset := panelGridLineCount(m.visible, m.width) - m.tableHeight()
+	if m.offset > maxOffset {
+		m.offset = maxOffset
 	}
 	if m.offset < 0 {
 		m.offset = 0

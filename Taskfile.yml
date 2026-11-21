@@ -1,0 +1,46 @@
+version: '3'
+
+tasks:
+  default:
+    desc: Run formatting checks, tests, vet, and build
+    deps: [fmt-check, test, vet, build]
+
+  run:
+    desc: Run the temperature monitor; pass flags after --
+    cmds:
+      - go run . {{.CLI_ARGS}}
+
+  build:
+    desc: Build all Go packages
+    cmds:
+      - go build ./...
+
+  install:
+    desc: Install uq-tempmon into GOBIN or GOPATH/bin
+    cmds:
+      - go install .
+
+  test:
+    desc: Run all Go tests
+    cmds:
+      - go test ./...
+
+  vet:
+    desc: Run Go static analysis
+    cmds:
+      - go vet ./...
+
+  fmt:
+    desc: Format all Go source files
+    cmds:
+      - gofmt -w main.go internal/hwmon/*.go internal/monitor/*.go internal/tui/*.go
+
+  fmt-check:
+    desc: Check that all Go source files are formatted
+    cmds:
+      - |
+        files="$(gofmt -l main.go internal/hwmon/*.go internal/monitor/*.go internal/tui/*.go)"
+        if [ -n "$files" ]; then
+          printf 'Files need gofmt:\n%s\n' "$files"
+          exit 1
+        fi

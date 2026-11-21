@@ -70,20 +70,29 @@ func VisibleRows(rows []Row, query string, mode SortMode) []Row {
 			visible = append(visible, row)
 		}
 	}
-	sort.SliceStable(visible, func(i, j int) bool {
-		a, b := visible[i], visible[j]
-		switch mode {
-		case SortSeverity:
-			if severityRank(a.Status) != severityRank(b.Status) {
-				return severityRank(a.Status) < severityRank(b.Status)
-			}
-			return compareTemperature(a, b)
-		case SortAdapter:
-			return compareIdentity(a, b)
-		default:
-			return compareTemperature(a, b)
+	sort.SliceStable(visible, func(i, j int) bool { return compareIdentity(visible[i], visible[j]) })
+	for start := 0; start < len(visible); {
+		end := start + 1
+		for end < len(visible) && visible[end].Adapter == visible[start].Adapter {
+			end++
 		}
-	})
+		group := visible[start:end]
+		sort.SliceStable(group, func(i, j int) bool {
+			a, b := group[i], group[j]
+			switch mode {
+			case SortSeverity:
+				if severityRank(a.Status) != severityRank(b.Status) {
+					return severityRank(a.Status) < severityRank(b.Status)
+				}
+				return compareTemperature(a, b)
+			case SortAdapter:
+				return compareIdentity(a, b)
+			default:
+				return compareTemperature(a, b)
+			}
+		})
+		start = end
+	}
 	return visible
 }
 
