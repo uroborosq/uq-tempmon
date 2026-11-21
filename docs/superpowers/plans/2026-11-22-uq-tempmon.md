@@ -302,7 +302,7 @@ func TestVisibleRowsFilterAndSort(t *testing.T) {
 	if got := rowIDs(VisibleRows(rows, "", SortSeverity)); !reflect.DeepEqual(got, []string{"hot", "bad", "warm", "cool"}) {
 		t.Fatalf("severity order = %v", got)
 	}
-	if got := rowIDs(VisibleRows(rows, "", SortAdapter)); !reflect.DeepEqual(got, []string{"bad", "hot", "warm", "cool"}) {
+	if got := rowIDs(VisibleRows(rows, "", SortAdapter)); !reflect.DeepEqual(got, []string{"bad", "warm", "hot", "cool"}) {
 		t.Fatalf("adapter order = %v", got)
 	}
 	if SortTemperature.Next() != SortSeverity || SortSeverity.Next() != SortAdapter || SortAdapter.Next() != SortTemperature {
