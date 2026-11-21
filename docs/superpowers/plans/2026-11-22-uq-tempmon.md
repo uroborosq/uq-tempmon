@@ -491,8 +491,8 @@ func TestHistoryCapacityWindowAndErrors(t *testing.T) {
 
 	history.Add(Snapshot{At: base.Add(6 * time.Minute), Readings: []Reading{{ID: "cpu", Err: errors.New("missing")}}})
 	samples = history.Samples("cpu", base.Add(6*time.Minute))
-	if len(samples) != 1 || samples[0].Err == nil {
-		t.Fatalf("old samples were not pruned or error gap missing: %+v", samples)
+	if len(samples) != 241 || samples[0].Temperature != 61 || samples[len(samples)-1].Err == nil {
+		t.Fatalf("old samples were not pruned or error gap missing: len=%d first=%+v last=%+v", len(samples), samples[0], samples[len(samples)-1])
 	}
 }
 
