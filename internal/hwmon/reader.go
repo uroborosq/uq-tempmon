@@ -77,7 +77,7 @@ func (r *Reader) Read() (monitor.Snapshot, error) {
 			reading := monitor.Reading{
 				ID: base, Adapter: adapter,
 				Label: optionalText(base+"_label", "temp"+number),
-				Max:   optionalTemperature(base+"_max"), Crit: optionalTemperature(base+"_crit"),
+				Max:   optionalTemperature(base + "_max"), Crit: optionalTemperature(base + "_crit"),
 			}
 			reading.Temperature, reading.Err = readTemperature(base + "_input")
 			snapshot.Readings = append(snapshot.Readings, reading)
