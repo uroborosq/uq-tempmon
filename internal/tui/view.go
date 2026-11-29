@@ -104,15 +104,19 @@ func singlePanelLines(group sensorGroup, selected string, width int) []string {
 	if width < 100 {
 		mode = 1
 	}
-	if width < 60 {
+	if width < 58 {
 		mode = 2
+	}
+	labelWidth := width - 37
+	if labelWidth > 24 {
+		labelWidth = 24
 	}
 	var header string
 	switch mode {
 	case 0:
 		header = fmt.Sprintf("  %-24s %9s %9s %9s %-9s", "sensor", "temp", "warn", "crit", "state")
 	case 1:
-		header = fmt.Sprintf("  %-28s %9s %-9s", "sensor", "temp", "state")
+		header = fmt.Sprintf("  %-*s %9s %9s %9s", labelWidth, "sensor", "temp", "warn", "crit")
 	default:
 		header = fmt.Sprintf("  %-24s %9s", "sensor", "temp")
 	}
@@ -136,7 +140,7 @@ func singlePanelLines(group sensorGroup, selected string, width int) []string {
 		case 0:
 			line = fmt.Sprintf("%s%-24s %s %8.1f°C %8.1f°C %-9s", prefix, fit(row.Label, 24), temperature, row.WarningThreshold, row.CriticalThreshold, row.Status)
 		case 1:
-			line = fmt.Sprintf("%s%-28s %s %-9s", prefix, fit(row.Label, 28), temperature, row.Status)
+			line = fmt.Sprintf("%s%-*s %s %8.1f°C %8.1f°C", prefix, labelWidth, fit(row.Label, labelWidth), temperature, row.WarningThreshold, row.CriticalThreshold)
 		default:
 			line = fmt.Sprintf("%s%-24s %s", prefix, fit(row.Label, 24), temperature)
 		}

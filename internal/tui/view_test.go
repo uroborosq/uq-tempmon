@@ -19,7 +19,7 @@ func TestViewShowsSummaryRowsAndGraph(t *testing.T) {
 		{ID: "bad", Adapter: "nvme", Label: "Composite", Err: errors.New("read failed")},
 	}}})
 	view := model.View()
-	for _, text := range []string{"┌ k10temp", "┌ nvme", "└", "Tctl", "95.0°C", "critical", "ERR", "12:00:00", "history", "current 95.0°C", "sort: adapter"} {
+	for _, text := range []string{"┌ k10temp", "┌ nvme", "└", "Tctl", "95.0°C", "warn", "80.0°C", "crit", "90.0°C", "critical", "ERR", "12:00:00", "history", "current 95.0°C", "sort: adapter"} {
 		if !strings.Contains(view, text) {
 			t.Errorf("view missing %q:\n%s", text, view)
 		}
