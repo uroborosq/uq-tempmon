@@ -55,7 +55,10 @@ func NewModel(reader SensorReader, fallback float64) Model {
 func (m Model) Init() tea.Cmd { return pollCmd(m.reader) }
 
 func (m Model) tableHeight() int {
-	height := m.height - 8
+	height := m.height - 2
+	if m.pollErr != nil {
+		height--
+	}
 	if height < 1 {
 		height = 1
 	}

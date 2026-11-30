@@ -10,7 +10,7 @@ import (
 	"uq-tempmon/internal/monitor"
 )
 
-func TestViewShowsSummaryRowsAndGraph(t *testing.T) {
+func TestViewShowsSummaryAndRows(t *testing.T) {
 	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	model := NewModel(stubReader{}, 85)
 	model.width, model.height = 120, 24
@@ -19,9 +19,22 @@ func TestViewShowsSummaryRowsAndGraph(t *testing.T) {
 		{ID: "bad", Adapter: "nvme", Label: "Composite", Err: errors.New("read failed")},
 	}}})
 	view := model.View()
-	for _, text := range []string{"┌ k10temp", "┌ nvme", "└", "Tctl", "95.0°C", "warn", "80.0°C", "crit", "90.0°C", "critical", "ERR", "12:00:00", "history", "current 95.0°C", "sort: adapter"} {
+	for _, text := range []string{"┌ k10temp", "┌ nvme", "└", "Tctl", "95.0°C", "warn", "80.0°C", "crit", "90.0°C", "critical", "ERR", "12:00:00", "sort: adapter"} {
 		if !strings.Contains(view, text) {
 			t.Errorf("view missing %q:\n%s", text, view)
+		}
+	}
+}
+
+func TestViewOmitsHistoryGraph(t *testing.T) {
+	model := NewModel(stubReader{}, 85)
+	model.width, model.height = 120, 24
+	model = updateModel(t, model, pollResultMsg{snapshot: testSnapshot(time.Now(), 50)})
+
+	view := model.View()
+	for _, text := range []string{"history (5m)", "current 50.0°C"} {
+		if strings.Contains(view, text) {
+			t.Errorf("view contains removed history graph %q:\n%s", text, view)
 		}
 	}
 }
@@ -69,9 +82,28 @@ func TestPanelGridMetrics(t *testing.T) {
 	}
 }
 
+func TestViewUsesAvailableHeightForPanels(t *testing.T) {
+	model := NewModel(stubReader{}, 85)
+	model.width, model.height = 120, 20
+	for i, adapter := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+		model.rows = append(model.rows, monitor.Row{
+			ID: adapter, Adapter: adapter, Label: "sensor", Temperature: float64(40 + i), Status: monitor.Normal,
+		})
+	}
+	model.refresh()
+
+	view := model.View()
+	if got := len(strings.Split(view, "\n")); got != model.height-2 {
+		t.Fatalf("view height = %d, want %d:\n%s", got, model.height-2, view)
+	}
+	if !strings.Contains(view, "┌ h") || !strings.Contains(view, "> sensor") {
+		t.Fatalf("view clipped panels despite available height:\n%s", view)
+	}
+}
+
 func TestPanelsScrollByRenderedLines(t *testing.T) {
 	model := NewModel(stubReader{}, 85)
-	model.width, model.height = 80, 12
+	model.width, model.height = 80, 8
 	model.rows = []monitor.Row{
 		{ID: "a1", Adapter: "alpha", Label: "one", Temperature: 50, Status: monitor.Normal},
 		{ID: "a2", Adapter: "alpha", Label: "two", Temperature: 49, Status: monitor.Normal},
@@ -79,7 +111,7 @@ func TestPanelsScrollByRenderedLines(t *testing.T) {
 	}
 	model.refresh()
 	model.move(2)
-	if model.selected != "b1" || model.offset != 4 {
+	if model.selected != "b1" || model.offset != 2 {
 		t.Fatalf("panel scroll: selected=%q offset=%d", model.selected, model.offset)
 	}
 	panel := renderTable(model.visible, model.selected, model.offset, model.width, model.tableHeight())

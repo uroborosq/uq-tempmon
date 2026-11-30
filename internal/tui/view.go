@@ -227,27 +227,5 @@ func (m Model) View() string {
 		sections = append(sections, errorStyle.Render(fit("poll error: "+m.pollErr.Error(), width)))
 	}
 	sections = append(sections, renderTable(m.visible, m.selected, m.offset, width, m.tableHeight()))
-	if m.height >= 12 && m.selected != "" {
-		samples := m.history.Samples(m.selected, m.lastSuccess)
-		min, max, ok := graphBounds(samples)
-		current := "ERR"
-		status := monitor.Error
-		for _, row := range m.rows {
-			if row.ID == m.selected {
-				status = row.Status
-				if row.Status != monitor.Error {
-					current = fmt.Sprintf("%.1f°C", row.Temperature)
-				}
-			}
-		}
-		stats := "current " + current + " | no valid samples"
-		if ok {
-			stats = fmt.Sprintf("current %s | min %.1f°C | max %.1f°C", current, min, max)
-		}
-		sections = append(sections,
-			headerStyle.Render(fit("history (5m) | "+stats, width)),
-			rowStyle(status).Render(renderGraph(samples, width)),
-		)
-	}
 	return strings.Join(sections, "\n")
 }
