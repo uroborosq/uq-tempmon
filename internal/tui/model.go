@@ -48,49 +48,42 @@ type Model struct {
 func NewModel(reader SensorReader, fallback float64) Model {
 	search := textinput.New()
 	search.Prompt = "/"
-	search.Placeholder = "adapter or sensor"
+	search.Placeholder = "адаптер или датчик"
 	return Model{reader: reader, fallback: fallback, history: monitor.NewHistory(), search: search, sortMode: monitor.SortAdapter}
 }
 
 func (m Model) Init() tea.Cmd { return pollCmd(m.reader) }
 
-func (m Model) tableHeight() int {
-	height := m.height - 2
-	if m.pollErr != nil {
-		height--
-	}
-	if height < 1 {
-		height = 1
-	}
-	return height
-}
-
 func (m *Model) refresh() {
 	m.visible = monitor.VisibleRows(m.rows, m.search.Value(), m.sortMode)
-	selectedIndex := -1
-	for i := range m.visible {
-		if m.visible[i].ID == m.selected {
-			selectedIndex = i
+	s := m.screen()
+	order := s.lay.order()
+	found := false
+	for _, id := range order {
+		if id == m.selected {
+			found = true
 			break
 		}
 	}
-	if selectedIndex < 0 && len(m.visible) > 0 {
-		m.selected = m.visible[0].ID
-	}
-	if len(m.visible) == 0 {
+	if !found {
 		m.selected = ""
-	}
-	if m.selected != "" {
-		line := selectedPanelGridLine(m.visible, m.width, m.selected)
-		if line < m.offset {
-			m.offset = line
-		}
-		if line >= m.offset+m.tableHeight() {
-			m.offset = line - m.tableHeight() + 1
+		if len(order) > 0 {
+			m.selected = order[0]
 		}
 	}
-	maxOffset := panelGridLineCount(m.visible, m.width) - m.tableHeight()
-	if m.offset > maxOffset {
+	if m.selected != "" && s.window > 0 {
+		first, last := s.lay.lineOf(m.selected), s.lay.lineOf(m.selected)
+		if s.window >= 3 { // keep the panel border next to the row visible too
+			first, last = first-1, last+1
+		}
+		if first < m.offset {
+			m.offset = first
+		}
+		if last >= m.offset+s.window {
+			m.offset = last - s.window + 1
+		}
+	}
+	if maxOffset := s.lay.height() - s.window; m.offset > maxOffset {
 		m.offset = maxOffset
 	}
 	if m.offset < 0 {
@@ -98,25 +91,21 @@ func (m *Model) refresh() {
 	}
 }
 
+// move shifts the selection along the on-screen reading order.
 func (m *Model) move(delta int) {
-	if len(m.visible) == 0 {
+	order := m.screen().lay.order()
+	if len(order) == 0 {
 		return
 	}
 	index := 0
-	for i := range m.visible {
-		if m.visible[i].ID == m.selected {
+	for i, id := range order {
+		if id == m.selected {
 			index = i
 			break
 		}
 	}
-	index += delta
-	if index < 0 {
-		index = 0
-	}
-	if index >= len(m.visible) {
-		index = len(m.visible) - 1
-	}
-	m.selected = m.visible[index].ID
+	index = min(max(index+delta, 0), len(order)-1)
+	m.selected = order[index]
 	m.refresh()
 }
 
@@ -172,9 +161,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "down", "j":
 			m.move(1)
 		case "pgup":
-			m.move(-m.tableHeight())
+			m.move(-max(m.screen().window, 1))
 		case "pgdown":
-			m.move(m.tableHeight())
+			m.move(max(m.screen().window, 1))
 		}
 	}
 	return m, nil

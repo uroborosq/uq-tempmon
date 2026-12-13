@@ -34,6 +34,8 @@ type Reading struct {
 	ID          string
 	Adapter     string
 	Label       string
+	Driver      string // raw hwmon driver name when Adapter was replaced by a readable title
+	RawLabel    string // raw hwmon label when Label was replaced by a readable name
 	Temperature float64
 	Max         *float64
 	Crit        *float64
@@ -49,6 +51,8 @@ type Row struct {
 	ID                string
 	Adapter           string
 	Label             string
+	Driver            string
+	RawLabel          string
 	Temperature       float64
 	WarningThreshold  float64
 	CriticalThreshold float64
@@ -99,6 +103,7 @@ func Evaluate(snapshot Snapshot, fallback float64) []Row {
 		}
 		rows = append(rows, Row{
 			ID: reading.ID, Adapter: reading.Adapter, Label: reading.Label,
+			Driver: reading.Driver, RawLabel: reading.RawLabel,
 			Temperature: reading.Temperature, WarningThreshold: warning,
 			CriticalThreshold: critical, Status: status, Err: reading.Err,
 		})

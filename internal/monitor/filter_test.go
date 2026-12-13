@@ -54,3 +54,16 @@ func TestSummarize(t *testing.T) {
 		t.Fatal("empty rows must not have a hottest sensor")
 	}
 }
+
+func TestVisibleRowsSearchesRawNames(t *testing.T) {
+	rows := []Row{
+		{ID: "cpu", Adapter: "Процессор · Ryzen 9 7900", Label: "общая", Driver: "k10temp", RawLabel: "Tctl"},
+		{ID: "gpu", Adapter: "Видеокарта · Radeon RX 9070", Label: "край чипа", Driver: "amdgpu", RawLabel: "edge"},
+	}
+	for query, want := range map[string]string{"k10": "cpu", "tctl": "cpu", "радеон": "", "radeon": "gpu", "край": "gpu", "EDGE": "gpu"} {
+		got := rowIDs(VisibleRows(rows, query, SortAdapter))
+		if (want == "" && len(got) != 0) || (want != "" && !reflect.DeepEqual(got, []string{want})) {
+			t.Errorf("query %q = %v, want %q", query, got, want)
+		}
+	}
+}

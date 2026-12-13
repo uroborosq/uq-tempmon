@@ -65,7 +65,7 @@ func VisibleRows(rows []Row, query string, mode SortMode) []Row {
 	query = strings.ToLower(strings.TrimSpace(query))
 	visible := make([]Row, 0, len(rows))
 	for _, row := range rows {
-		haystack := strings.ToLower(row.Adapter + " " + row.Label)
+		haystack := strings.ToLower(row.Adapter + " " + row.Label + " " + row.Driver + " " + row.RawLabel)
 		if query == "" || strings.Contains(haystack, query) {
 			visible = append(visible, row)
 		}

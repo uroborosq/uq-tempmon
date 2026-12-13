@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"uq-tempmon/internal/hwmon"
 	"uq-tempmon/internal/monitor"
+	"uq-tempmon/internal/names"
 	"uq-tempmon/internal/tui"
 )
 
@@ -18,7 +19,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "uq-tempmon: %v\n", err)
 		os.Exit(2)
 	}
-	reader := hwmon.NewReader("/sys/class/hwmon")
+	overrides, err := names.LoadOverrides(names.DefaultOverridesPath())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "uq-tempmon: %v\n", err)
+		os.Exit(2)
+	}
+	reader := names.NewReader(hwmon.NewReader("/sys/class/hwmon"), names.NewResolver(names.SystemSources(), overrides))
 	model := tui.NewModel(reader, *threshold)
 	if _, err := tea.NewProgram(model, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "uq-tempmon: %v\n", err)

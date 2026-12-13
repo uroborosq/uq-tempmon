@@ -3,229 +3,167 @@ package tui
 import (
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 	"uq-tempmon/internal/monitor"
 )
 
-var (
-	normalStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
-	warningStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	criticalStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Bold(true)
-	errorStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
-	headerStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
-	controlsStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
-	selectedStyle = lipgloss.NewStyle().Reverse(true)
-)
-
-func fit(text string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	if utf8.RuneCountInString(text) <= width {
-		return text + strings.Repeat(" ", width-utf8.RuneCountInString(text))
-	}
-	runes := []rune(text)
-	if width == 1 {
-		return "…"
-	}
-	return string(runes[:width-1]) + "…"
+// screen is the vertical budget of one frame.
+type screen struct {
+	lay           layout
+	width, height int
+	spacer        bool // blank line under the header
+	window        int  // lines given to the panel grid
+	graphHeight   int  // 0 when the graph does not fit
 }
 
-func rowStyle(status monitor.Status) lipgloss.Style {
-	switch status {
-	case monitor.Warning:
-		return warningStyle
-	case monitor.Critical:
-		return criticalStyle
-	case monitor.Error:
-		return errorStyle
-	default:
-		return normalStyle
+func (m Model) screen() screen {
+	s := screen{width: m.width, height: m.height}
+	if s.width <= 0 {
+		s.width = defaultWidth
 	}
+	if s.height <= 0 {
+		s.height = defaultHeight
+	}
+	s.lay = newLayout(m.visible, s.width)
+	available := s.height - 2 // header and footer
+	if m.pollErr != nil {
+		available--
+	}
+	gridHeight := s.lay.height()
+	if available-1 >= max(gridHeight, 1) {
+		s.spacer = true
+		available--
+	}
+	s.window = max(available, 0)
+	if spare := available - gridHeight; gridHeight > 0 && spare >= graphMinHeight {
+		s.graphHeight = min(spare, graphMaxHeight)
+		s.window = gridHeight
+	}
+	return s
 }
 
-func panelColor(group sensorGroup) lipgloss.Color {
-	status := monitor.Normal
-	for _, row := range group.rows {
-		switch row.Status {
-		case monitor.Critical:
-			return lipgloss.Color("1")
-		case monitor.Error:
-			status = monitor.Error
-		case monitor.Warning:
-			if status == monitor.Normal {
-				status = monitor.Warning
-			}
-		}
-	}
-	switch status {
-	case monitor.Error:
-		return lipgloss.Color("8")
-	case monitor.Warning:
-		return lipgloss.Color("3")
-	}
-	palette := []lipgloss.Color{"2", "4", "5", "6", "12", "13", "14"}
-	hash := 0
-	for _, r := range group.adapter {
-		hash = (hash*31 + int(r)) % len(palette)
-	}
-	return palette[hash]
-}
-
-func panelTop(adapter string, width int) string {
-	if width < 2 {
-		return fit("┌", width)
-	}
-	title := " " + adapter + " "
-	if utf8.RuneCountInString(title) > width-2 {
-		title = fit(title, width-2)
-	}
-	return "┌" + title + strings.Repeat("─", width-2-utf8.RuneCountInString(title)) + "┐"
-}
-
-func panelBottom(width int) string {
-	if width < 2 {
-		return fit("└", width)
-	}
-	return "└" + strings.Repeat("─", width-2) + "┘"
-}
-
-func panelContent(content string, width int, style lipgloss.Style) string {
-	if width < 2 {
-		return fit("│", width)
-	}
-	return "│" + style.Render(fit(content, width-2)) + "│"
-}
-
-func singlePanelLines(group sensorGroup, selected string, width int) []string {
-	mode := 0
-	if width < 100 {
-		mode = 1
-	}
-	if width < 58 {
-		mode = 2
-	}
-	labelWidth := width - 37
-	if labelWidth > 24 {
-		labelWidth = 24
-	}
-	var header string
+func sortModeName(mode monitor.SortMode) string {
 	switch mode {
-	case 0:
-		header = fmt.Sprintf("  %-24s %9s %9s %9s %-9s", "sensor", "temp", "warn", "crit", "state")
-	case 1:
-		header = fmt.Sprintf("  %-*s %9s %9s %9s", labelWidth, "sensor", "temp", "warn", "crit")
+	case monitor.SortTemperature:
+		return "температура"
+	case monitor.SortSeverity:
+		return "критичность"
 	default:
-		header = fmt.Sprintf("  %-24s %9s", "sensor", "temp")
+		return "адаптер"
 	}
-
-	panelStyle := lipgloss.NewStyle().Foreground(panelColor(group)).Bold(true)
-	lines := []string{
-		panelStyle.Render(panelTop(group.adapter, width)),
-		panelContent(header, width, panelStyle),
-	}
-	for _, row := range group.rows {
-		prefix := "  "
-		if row.ID == selected {
-			prefix = "> "
-		}
-		temperature := fmt.Sprintf("%8.1f°C", row.Temperature)
-		if row.Status == monitor.Error {
-			temperature = "      ERR"
-		}
-		var line string
-		switch mode {
-		case 0:
-			line = fmt.Sprintf("%s%-24s %s %8.1f°C %8.1f°C %-9s", prefix, fit(row.Label, 24), temperature, row.WarningThreshold, row.CriticalThreshold, row.Status)
-		case 1:
-			line = fmt.Sprintf("%s%-*s %s %8.1f°C %8.1f°C", prefix, labelWidth, fit(row.Label, labelWidth), temperature, row.WarningThreshold, row.CriticalThreshold)
-		default:
-			line = fmt.Sprintf("%s%-24s %s", prefix, fit(row.Label, 24), temperature)
-		}
-		style := rowStyle(row.Status)
-		if row.ID == selected {
-			style = style.Inherit(selectedStyle)
-		}
-		lines = append(lines, panelContent(line, width, style))
-	}
-	return append(lines, panelStyle.Render(panelBottom(width)))
 }
 
-func panelLines(rows []monitor.Row, selected string, width int) []string {
-	groups := sensorGroups(rows)
-	columns, panelWidth := panelGridLayout(width, len(groups))
-	var lines []string
-	for start := 0; start < len(groups); start += columns {
-		end := start + columns
-		if end > len(groups) {
-			end = len(groups)
+func (m Model) headerLine(width int) string {
+	summary := monitor.Summarize(m.rows)
+	last := "--:--:--"
+	if !m.lastSuccess.IsZero() {
+		last = m.lastSuccess.Format("15:04:05")
+	}
+	counter := func(count int, label string, status monitor.Status, always bool) string {
+		if count == 0 && !always {
+			return ""
 		}
-		panels := make([][]string, 0, end-start)
-		height := 0
-		for _, group := range groups[start:end] {
-			panel := singlePanelLines(group, selected, panelWidth)
-			panels = append(panels, panel)
-			if len(panel) > height {
-				height = len(panel)
+		style := lipgloss.NewStyle().Foreground(statusColor(status))
+		text := textStyle
+		if count == 0 {
+			style, text = dimStyle, dimStyle
+		}
+		return "  " + style.Render("●") + " " + text.Render(fmt.Sprintf("%d %s", count, label))
+	}
+	left := brandStyle.Render(" uq-tempmon ") + "  " + dimStyle.Render(last) + " " +
+		counter(summary.Normal, "ок", monitor.Normal, true) +
+		counter(summary.Warning, "warn", monitor.Warning, true) +
+		counter(summary.Critical, "crit", monitor.Critical, true) +
+		counter(summary.Errors, "err", monitor.Error, false)
+	if !summary.HasHottest {
+		return fitStyled(left, width)
+	}
+	heat := lipgloss.NewStyle().Foreground(colorWarning).Bold(true)
+	for _, row := range m.rows {
+		if row.ID == summary.HottestID {
+			heat = heat.Foreground(rowColor(row))
+		}
+	}
+	right := dimStyle.Render("самый горячий: ") + textStyle.Render(summary.HottestName) + " " + heat.Render(fmt.Sprintf("%.1f°", summary.HottestTemperature)) + " "
+	gap := width - lipgloss.Width(left) - lipgloss.Width(right)
+	if gap < 2 {
+		return fitStyled(left, width)
+	}
+	return left + strings.Repeat(" ", gap) + right
+}
+
+func (m Model) footerLine(width int) string {
+	if m.searching {
+		return fitStyled(" "+m.search.View(), width)
+	}
+	hint := func(key, text string) string { return accentStyle.Render(key) + " " + dimStyle.Render(text) }
+	parts := []string{hint("/", "поиск")}
+	if filter := m.search.Value(); filter != "" {
+		parts = append(parts, textStyle.Render("фильтр: "+filter), hint("esc", "сброс"))
+	}
+	parts = append(parts, hint("s", "сортировка: "+sortModeName(m.sortMode)), hint("↑↓", "выбор"), hint("q", "выход"))
+	return fitStyled(" "+strings.Join(parts, "   "), width)
+}
+
+func (m Model) gridLines(s screen) []string {
+	columns := make([][]string, len(s.lay.columns))
+	for i, column := range s.lay.columns {
+		for _, group := range column {
+			columns[i] = append(columns[i], renderPanel(group, m.selected, s.lay.columnWidth(i))...)
+		}
+	}
+	lines := make([]string, 0, s.window)
+	for line := m.offset; line < m.offset+s.window; line++ {
+		var row strings.Builder
+		for i, column := range columns {
+			if i > 0 {
+				row.WriteString(strings.Repeat(" ", panelGap))
+			}
+			if line >= 0 && line < len(column) {
+				row.WriteString(column[line])
+			} else {
+				row.WriteString(strings.Repeat(" ", s.lay.columnWidth(i)))
 			}
 		}
-		for line := 0; line < height; line++ {
-			var row strings.Builder
-			for i, panel := range panels {
-				if i > 0 {
-					row.WriteString(strings.Repeat(" ", panelGap))
-				}
-				if line < len(panel) {
-					row.WriteString(panel[line])
-				} else {
-					row.WriteString(strings.Repeat(" ", panelWidth))
-				}
-			}
-			lines = append(lines, row.String())
+		lines = append(lines, fitStyled(row.String(), s.width))
+	}
+	if len(columns) == 0 && len(lines) > 0 && m.pollErr == nil {
+		text := " датчики не найдены"
+		if m.lastSuccess.IsZero() {
+			text = " опрос датчиков…"
 		}
+		lines[0] = fitStyled(dimStyle.Render(text), s.width)
 	}
 	return lines
 }
 
-func renderTable(rows []monitor.Row, selected string, offset, width, height int) string {
-	if len(rows) == 0 {
-		return "no temperature sensors found"
-	}
-	lines := panelLines(rows, selected, width)
-	if offset < 0 {
-		offset = 0
-	}
-	if offset > len(lines) {
-		offset = len(lines)
-	}
-	end := offset + height
-	if end > len(lines) {
-		end = len(lines)
-	}
-	return strings.Join(lines[offset:end], "\n")
-}
-
 func (m Model) View() string {
-	width := m.width
-	if width <= 0 {
-		width = 80
-	}
-	summary := monitor.Summarize(m.rows)
-	last := "never"
-	if !m.lastSuccess.IsZero() {
-		last = m.lastSuccess.Format("15:04:05")
-	}
-	header := fmt.Sprintf("uq-tempmon | last: %s | normal %d warning %d critical %d error %d", last, summary.Normal, summary.Warning, summary.Critical, summary.Errors)
-	if summary.HasHottest {
-		header += fmt.Sprintf(" | hottest: %s %.1f°C", summary.HottestName, summary.HottestTemperature)
-	}
-	controls := fmt.Sprintf("sort: %s | filter: %s | / search  s sort  ↑/↓ select  q quit", m.sortMode, m.search.Value())
-	sections := []string{headerStyle.Render(fit(header, width)), controlsStyle.Render(fit(controls, width))}
+	s := m.screen()
+	lines := []string{m.headerLine(s.width)}
 	if m.pollErr != nil {
-		sections = append(sections, errorStyle.Render(fit("poll error: "+m.pollErr.Error(), width)))
+		lines = append(lines, fitStyled(lipgloss.NewStyle().Foreground(colorCritical).Render(" ошибка опроса: "+m.pollErr.Error()), s.width))
 	}
-	sections = append(sections, renderTable(m.visible, m.selected, m.offset, width, m.tableHeight()))
-	return strings.Join(sections, "\n")
+	if s.spacer {
+		lines = append(lines, strings.Repeat(" ", s.width))
+	}
+	lines = append(lines, m.gridLines(s)...)
+	if s.graphHeight > 0 {
+		for _, row := range m.visible {
+			if row.ID == m.selected {
+				lines = append(lines, renderGraph(row, m.history.Samples(row.ID, m.lastSuccess), m.lastSuccess, s.width, s.graphHeight)...)
+			}
+		}
+	}
+	for len(lines) < s.height-1 {
+		lines = append(lines, strings.Repeat(" ", s.width))
+	}
+	if len(lines) > s.height-1 {
+		lines = lines[:max(s.height-1, 0)]
+	}
+	lines = append(lines, m.footerLine(s.width))
+	if len(lines) > s.height {
+		lines = lines[:s.height] // one-line terminal: the header wins
+	}
+	return strings.Join(lines, "\n")
 }
