@@ -1,5 +1,11 @@
 version: '3'
 
+vars:
+  PKGNAME: uq-tempmon
+  PKGDIR: dist/arch
+  PKGVER:
+    sh: echo "0.1.0.r$(git rev-list --count HEAD).g$(git rev-parse --short HEAD)"
+
 tasks:
   default:
     desc: Run formatting checks, tests, vet, and build
@@ -15,7 +21,34 @@ tasks:
     cmds:
       - go build ./...
 
+  package:
+    desc: Build an Arch Linux package from the current commit into dist/arch
+    preconditions:
+      - sh: command -v makepkg
+        msg: makepkg not found; this task requires Arch Linux
+    cmds:
+      - |
+        if [ -n "$(git status --porcelain)" ]; then
+          echo "warning: uncommitted changes are not included in the package (built from HEAD)"
+        fi
+      - rm -rf {{.PKGDIR}}
+      - mkdir -p {{.PKGDIR}}
+      - cp packaging/arch/PKGBUILD {{.PKGDIR}}/PKGBUILD
+      - git archive --format=tar.gz --prefix={{.PKGNAME}}-{{.PKGVER}}/ -o {{.PKGDIR}}/{{.PKGNAME}}-{{.PKGVER}}.tar.gz HEAD
+      - cd {{.PKGDIR}} && UQ_TEMPMON_PKGVER={{.PKGVER}} PKGDEST="$PWD" makepkg -f --noconfirm
+
   install:
+    desc: Build the Arch package and offer to install it with pacman
+    deps: [package]
+    cmds:
+      - sudo pacman -U {{.PKGDIR}}/{{.PKGNAME}}-{{.PKGVER}}-1-*.pkg.tar.zst
+
+  uninstall:
+    desc: Remove the installed Arch package
+    cmds:
+      - sudo pacman -R {{.PKGNAME}}
+
+  go-install:
     desc: Install uq-tempmon into GOBIN or GOPATH/bin
     cmds:
       - go install .
@@ -33,13 +66,13 @@ tasks:
   fmt:
     desc: Format all Go source files
     cmds:
-      - gofmt -w main.go internal/hwmon/*.go internal/monitor/*.go internal/tui/*.go
+      - gofmt -w .
 
   fmt-check:
     desc: Check that all Go source files are formatted
     cmds:
       - |
-        files="$(gofmt -l main.go internal/hwmon/*.go internal/monitor/*.go internal/tui/*.go)"
+        files="$(gofmt -l .)"
         if [ -n "$files" ]; then
           printf 'Files need gofmt:\n%s\n' "$files"
           exit 1

@@ -1,0 +1,43 @@
+# Local Arch package for uq-tempmon.
+# Built by `task package`, which places a `git archive` tarball of HEAD next to
+# this file and passes the version through UQ_TEMPMON_PKGVER.
+
+pkgname=uq-tempmon
+pkgver=${UQ_TEMPMON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Terminal temperature monitor for hwmon sensors'
+arch=('x86_64' 'aarch64')
+license=('unknown')
+depends=('glibc')
+makedepends=('go')
+options=('!lto')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  export GOPATH="$srcdir/gopath"
+  go mod download -x
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  export GOPATH="$srcdir/gopath"
+  export CGO_CPPFLAGS="${CPPFLAGS}"
+  export CGO_CFLAGS="${CFLAGS}"
+  export CGO_CXXFLAGS="${CXXFLAGS}"
+  export CGO_LDFLAGS="${LDFLAGS}"
+  export GOFLAGS="-buildmode=pie -trimpath -ldflags=-linkmode=external -mod=readonly -modcacherw"
+  go build -o "$pkgname" .
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  export GOPATH="$srcdir/gopath"
+  go test ./...
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 "$pkgname" "$pkgdir/usr/bin/$pkgname"
+}
