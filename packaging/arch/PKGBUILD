@@ -17,7 +17,7 @@ sha256sums=('SKIP')
 prepare() {
   cd "$pkgname-$pkgver"
   export GOPATH="$srcdir/gopath"
-  go mod download -x
+  go mod download -modcacherw -x
 }
 
 build() {

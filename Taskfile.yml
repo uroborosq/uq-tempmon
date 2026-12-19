@@ -31,6 +31,7 @@ tasks:
         if [ -n "$(git status --porcelain)" ]; then
           echo "warning: uncommitted changes are not included in the package (built from HEAD)"
         fi
+      - chmod -R u+w {{.PKGDIR}} 2>/dev/null || true
       - rm -rf {{.PKGDIR}}
       - mkdir -p {{.PKGDIR}}
       - cp packaging/arch/PKGBUILD {{.PKGDIR}}/PKGBUILD
